@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KanbanFlow — Task Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+<style>
+/* ========== CUSTOM PROPERTIES ========== */
+:root {
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --sidebar-w: 270px;
+  --column-w: 330px;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-xs: 7px;
+  --transition: 0.2s ease;
+}
+[data-theme="dark"] {
+  --bg-app: #09090c;
+  --bg-sidebar: #0e0e13;
+  --bg-main: #0c0c10;
+  --bg-column: #111116;
+  --bg-card: #18181f;
+  --bg-card-hover: #1f1f28;
+  --bg-input: #141419;
+  --bg-modal: #16161d;
+  --bg-overlay: rgba(0,0,0,0.6);
+  --accent: #e2b646;
+  --accent-hover: #edc85e;
+  --accent-muted: rgba(226,182,70,0.13);
+  --accent-glow: rgba(226,182,70,0.35);
+  --text: #eae6df;
+  --text-sec: #908b83;
+  --text-muted: #57534d;
+  --border: #222230;
+  --border-focus: #38384a;
+  --danger: #ef5350;
+  --danger-muted: rgba(239,83,80,0.13);
+  --success: #66bb6a;
+  --shadow: 0 12px 40px rgba(0,0,0,0.55);
+  --shadow-sm: 0 4px 16px rgba(0,0,0,0.4);
+  --scrollbar-bg: #18181f;
+  --scrollbar-thumb: #2a2a35;
+}
+[data-theme="light"] {
+  --bg-app: #eeeae2;
+  --bg-sidebar: #f8f6f2;
+  --bg-main: #f2efe8;
+  --bg-column: #e8e4dc;
+  --bg-card: #ffffff;
+  --bg-card-hover: #faf8f5;
+  --bg-input: #f0ede6;
+  --bg-modal: #ffffff;
+  --bg-overlay: rgba(0,0,0,0.25);
+  --accent: #b8860b;
+  --accent-hover: #a0750a;
+  --accent-muted: rgba(184,134,11,0.1);
+  --accent-glow: rgba(184,134,11,0.25);
+  --text: #1a1816;
+  --text-sec: #6b665e;
+  --text-muted: #a09a90;
+  --border: #d8d4ca;
+  --border-focus: #b8b2a6;
+  --danger: #c62828;
+  --danger-muted: rgba(198,40,40,0.1);
+  --success: #2e7d32;
+  --shadow: 0 12px 40px rgba(0,0,0,0.1);
+  --shadow-sm: 0 4px 16px rgba(0,0,0,0.07);
+  --scrollbar-bg: #e8e4dc;
+  --scrollbar-thumb: #ccc8be;
+}
+
+/* ========== RESET & BASE ========== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+body {
+  height: 100%;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg-app);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 9999;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-bg); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; font-size: inherit; }
+input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
+
+/* ========== APP LAYOUT ========== */
+.app { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+
+/* ========== SIDEBAR ========== */
+.sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  transition: width 0.3s cubic-bezier(0.4,0,0.2,1), transform 0.3s cubic-bezier(0.4,0,0.2,1);
+  z-index: 100;
+  overflow: hidden;
+}
+.sidebar.collapsed {
+  width: 0;
+  border-right-color: transparent;
+}
+.sidebar-brand {
+  padding: 22px 22px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-brand .logo {
+  width: 32px; height: 32px;
+  background: var(--accent);
+  border-radius: var(--radius-xs);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 800; font-size: 16px;
+  color: #0c0c10;
+}
+.sidebar-brand h1 {
+  font-family: var(--font-display);
+  font-weight: 700; font-size: 19px;
+  letter-spacing: -0.3px;
+}
+.sidebar-section { flex: 1; overflow-y: auto; padding: 16px 14px; }
+.sidebar-section-title {
+  font-size: 11px; font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-muted);
+  padding: 0 8px 10px;
+}
+.project-item {
+  display: flex; align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: background var(--transition);
+  gap: 8px;
+  position: relative;
+  margin-bottom: 2px;
+}
+.project-item:hover { background: var(--accent-muted); }
+.project-item.active {
+  background: var(--accent-muted);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.project-item .proj-name {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  font-size: 13.5px;
+}
+.project-item .proj-delete {
+  opacity: 0;
+  font-size: 16px;
+  width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 5px;
+  transition: opacity 0.15s, background 0.15s;
+  color: var(--text-sec);
+  flex-shrink: 0;
+}
+.project-item:hover .proj-delete { opacity: 1; }
+.project-item .proj-delete:hover { background: var(--danger-muted); color: var(--danger); }
+.btn-new-project {
+  display: flex; align-items: center; gap: 6px;
+  padding: 9px 12px;
+  margin-top: 6px;
+  border-radius: var(--radius-xs);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-sec);
+  transition: background var(--transition), color var(--transition);
+  width: 100%;
+}
+.btn-new-project:hover { background: var(--accent-muted); color: var(--accent); }
+.sidebar-footer {
+  padding: 14px;
+  border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.sidebar-footer-btn {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-xs);
+  font-size: 13px; font-weight: 500;
+  color: var(--text-sec);
+  transition: background var(--transition), color var(--transition);
+  width: 100%;
+}
+.sidebar-footer-btn:hover { background: var(--accent-muted); color: var(--text); }
+.sidebar-footer-btn .icon { font-size: 16px; width: 20px; text-align: center; }
+.theme-toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 12px;
+}
+.theme-toggle-row span { font-size: 13px; font-weight: 500; color: var(--text-sec); }
+.toggle-switch {
+  width: 42px; height: 24px;
+  background: var(--border);
+  border-radius: 12px;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.toggle-switch.on { background: var(--accent); }
+.toggle-switch::after {
+  content: '';
+  width: 18px; height: 18px;
+  background: var(--text);
+  border-radius: 50%;
+  position: absolute;
+  top: 3px; left: 3px;
+  transition: transform 0.2s;
+}
+.toggle-switch.on::after { transform: translateX(18px); background: #0c0c10; }
+
+/* ========== MAIN AREA ========== */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.main-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-main);
+  flex-shrink: 0;
+  gap: 16px;
+}
+.main-header-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.hamburger {
+  display: flex;
+  width: 36px; height: 36px;
+  align-items: center; justify-content: center;
+  border-radius: var(--radius-xs);
+  font-size: 20px;
+  transition: background var(--transition), transform 0.3s ease;
+  flex-shrink: 0;
+}
+.hamburger:hover { background: var(--accent-muted); }
+.hamburger.sidebar-open { transform: rotate(0deg); }
+#projectTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-box {
+  position: relative;
+  flex-shrink: 0;
+}
+.search-box input {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 8px 14px 8px 36px;
+  width: 240px;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  font-size: 13px;
+}
+.search-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-muted); }
+.search-box .search-icon {
+  position: absolute;
+  left: 12px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+/* ========== BOARD ========== */
+.board-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+.board-scroll-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  color: var(--text-sec);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  opacity: 0;
+  pointer-events: none;
+}
+.board-scroll-nav.visible { opacity: 1; pointer-events: all; }
+.board-scroll-nav:hover { background: var(--accent); color: #0c0c10; border-color: var(--accent); transform: translateY(-50%) scale(1.1); }
+.board-scroll-nav.left { left: 8px; }
+.board-scroll-nav.right { right: 8px; }
+.board {
+  flex: 1;
+  display: flex;
+  gap: 20px;
+  padding: 24px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  align-items: stretch;
+  scroll-behavior: smooth;
+}
+.board-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  gap: 12px;
+  padding: 40px;
+}
+.board-empty .empty-icon { font-size: 48px; opacity: 0.5; }
+.board-empty h3 { font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--text-sec); }
+.board-empty p { font-size: 14px; max-width: 320px; text-align: center; line-height: 1.5; }
+
+/* ========== COLUMN ========== */
+.column {
+  flex: 0 0 var(--column-w);
+  background: var(--bg-column);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  transition: box-shadow 0.2s, opacity 0.2s;
+  animation: colIn 0.3s ease;
+}
+@keyframes colIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
+.column.dragging-col { opacity: 0.4; }
+.column-header {
+  display: flex;
+  align-items: center;
+  padding: 16px 16px 12px;
+  gap: 8px;
+  cursor: grab;
+  user-select: none;
+  border-bottom: 1px solid var(--border);
+}
+.column-header:active { cursor: grabbing; }
+.col-drag-handle {
+  color: var(--text-muted);
+  font-size: 14px;
+  flex-shrink: 0;
+  letter-spacing: 1px;
+  opacity: 0.5;
+}
+.column-title {
+  flex: 1;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: text;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  transition: border-color var(--transition), background var(--transition);
+}
+.column-title:hover { border-color: var(--border); }
+.column-title.editing {
+  border-color: var(--accent);
+  background: var(--bg-input);
+  outline: none;
+  white-space: normal;
+  cursor: text;
+}
+.card-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-card);
+  padding: 2px 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.col-delete {
+  width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 16px;
+  flex-shrink: 0;
+  transition: background var(--transition), color var(--transition);
+  opacity: 0;
+}
+.column:hover .col-delete { opacity: 1; }
+.col-delete:hover { background: var(--danger-muted); color: var(--danger); }
+.card-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 10px 4px;
+  min-height: 50px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overscroll-behavior: contain;
+}
+.card-list.drag-over { background: var(--accent-muted); border-radius: 0 0 var(--radius) var(--radius); }
+.card-list-empty {
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; color: var(--text-muted);
+  font-size: 13px; font-style: italic;
+}
+.add-card-btn {
+  margin: 4px 10px 12px;
+  padding: 9px;
+  border-radius: var(--radius-xs);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background var(--transition), color var(--transition);
+  border: 1px dashed var(--border);
+}
+.add-card-btn:hover { background: var(--accent-muted); color: var(--accent); border-color: var(--accent-muted); }
+
+/* ========== CARD ========== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0;
+  cursor: grab;
+  transition: box-shadow 0.2s, transform 0.15s, border-color 0.2s;
+  position: relative;
+  overflow: hidden;
+  animation: cardIn 0.28s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(-10px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.card:hover { border-color: var(--border-focus); box-shadow: var(--shadow-sm); }
+.card:active { cursor: grabbing; }
+.card.dragging { opacity: 0.35; transform: rotate(2deg); }
+.card-color-bar { height: 4px; width: 100%; }
+.card-body { padding: 12px 14px 10px; }
+.card-title-row { display: flex; align-items: flex-start; gap: 6px; }
+.card-title {
+  flex: 1;
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.card-actions {
+  display: flex; gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+.card:hover .card-actions { opacity: 1; }
+.card-action-btn {
+  width: 24px; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 5px;
+  font-size: 13px;
+  color: var(--text-muted);
+  transition: background 0.15s, color 0.15s;
+}
+.card-action-btn:hover { background: var(--accent-muted); color: var(--accent); }
+.card-action-btn.danger:hover { background: var(--danger-muted); color: var(--danger); }
+.card-desc {
+  font-size: 12.5px;
+  color: var(--text-sec);
+  line-height: 1.5;
+  margin-top: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.card-priority {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.card-priority.low { background: rgba(102,187,106,0.15); color: #66bb6a; }
+.card-priority.medium { background: var(--accent-muted); color: var(--accent); }
+.card-priority.high { background: var(--danger-muted); color: var(--danger); }
+.card-due {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  display: flex; align-items: center; gap: 4px;
+}
+.card-due.overdue { color: var(--danger); font-weight: 600; }
+.card-due.due-today { color: var(--accent); font-weight: 600; }
+
+/* ========== ADD COLUMN BUTTON ========== */
+.add-column-btn {
+  flex: 0 0 var(--column-w);
+  height: 60px;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+  cursor: pointer;
+}
+.add-column-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-muted); }
+
+/* ========== DROP INDICATOR ========== */
+.drop-indicator {
+  height: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+  margin: 2px 0;
+  box-shadow: 0 0 10px var(--accent-glow);
+  animation: indicatorPulse 1s ease infinite;
+}
+@keyframes indicatorPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+.col-drop-indicator {
+  flex: 0 0 4px;
+  align-self: stretch;
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 10px var(--accent-glow);
+  animation: indicatorPulse 1s ease infinite;
+}
+
+/* ========== MODAL ========== */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: var(--bg-overlay);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+.modal-overlay.visible { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--bg-modal);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow), 0 0 0 1px rgba(255,255,255,0.04) inset;
+  width: 480px;
+  max-width: 94vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(24px) scale(0.95);
+  transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+}
+.modal-overlay.visible .modal { transform: translateY(0) scale(1); }
+.modal.wide { width: 680px; }
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-header h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+}
+.modal-close {
+  width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-xs);
+  font-size: 20px;
+  color: var(--text-muted);
+  transition: background 0.15s, color 0.15s;
+}
+.modal-close:hover { background: var(--danger-muted); color: var(--danger); }
+.modal-body { padding: 20px 24px; overflow-y: auto; }
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px 20px;
+  border-top: 1px solid var(--border);
+}
+
+/* ========== FORM ELEMENTS ========== */
+.form-group { margin-bottom: 16px; }
+.form-group:last-child { margin-bottom: 0; }
+.form-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-sec);
+  margin-bottom: 7px;
+}
+.form-input,
+.form-textarea,
+.form-select {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 10px 14px;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.form-input:focus,
+.form-textarea:focus,
+.form-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-muted);
+}
+.form-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+.form-select { cursor: pointer; }
+.form-select option { background: var(--bg-card); color: var(--text); }
+.color-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+.color-swatch {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.color-swatch:hover { transform: scale(1.15); }
+.color-swatch.selected { border-color: var(--text); transform: scale(1.15); }
+
+/* ========== BUTTONS ========== */
+.btn {
+  padding: 9px 20px;
+  border-radius: var(--radius-xs);
+  font-weight: 600;
+  font-size: 13px;
+  transition: background var(--transition), color var(--transition), transform 0.1s;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary {
+  background: var(--accent);
+  color: #0c0c10;
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-ghost {
+  background: transparent;
+  color: var(--text-sec);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: var(--accent-muted); border-color: var(--accent-muted); color: var(--text); }
+.btn-danger { background: var(--danger-muted); color: var(--danger); }
+.btn-danger:hover { background: var(--danger); color: #fff; }
+
+/* ========== CONFIRM DIALOG ========== */
+.confirm-msg { font-size: 14px; line-height: 1.6; color: var(--text-sec); margin-bottom: 8px; }
+.confirm-item { font-weight: 600; color: var(--text); }
+
+/* ========== RESPONSIVE ========== */
+@media (max-width: 860px) {
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0;
+    transform: translateX(-100%);
+    width: var(--sidebar-w) !important;
+  }
+  .sidebar.open { transform: translateX(0); box-shadow: var(--shadow); }
+  .sidebar.collapsed { transform: translateX(-100%); width: var(--sidebar-w) !important; }
+  .search-box input { width: 160px; }
+  .sidebar-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 99;
+    display: none;
+  }
+  .sidebar-backdrop.visible { display: block; }
+}
+
+/* ========== SUBTASKS ========== */
+.subtask-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.subtask-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg-input);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s;
+}
+.subtask-item:hover { border-color: var(--border-focus); }
+.subtask-cb { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+.subtask-label { flex: 1; font-size: 13px; color: var(--text); transition: color 0.15s; cursor: pointer; }
+.subtask-label.done { color: var(--text-muted); text-decoration: line-through; }
+.subtask-del { font-size: 14px; color: var(--text-muted); width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; opacity: 0; transition: opacity 0.15s, color 0.15s; }
+.subtask-item:hover .subtask-del { opacity: 1; }
+.subtask-del:hover { color: var(--danger); }
+.subtask-add-row { display: flex; gap: 8px; margin-top: 8px; }
+.subtask-add-row input { flex: 1; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 7px 12px; outline: none; font-family: inherit; font-size: 13px; color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+.subtask-add-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-muted); }
+.subtask-progress { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.subtask-progress-bar { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.subtask-progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; }
+.subtask-progress-text { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.card-subtask-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.card-subtask-bar { flex: 1; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.card-subtask-fill { height: 100%; background: var(--success); border-radius: 2px; transition: width 0.3s; }
+.card-subtask-label { font-size: 11px; color: var(--text-muted); }
+
+/* ========== ANALYTICS ========== */
+.analytics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+.analytics-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: border-color 0.2s;
+}
+.analytics-card:hover { border-color: var(--border-focus); }
+.analytics-num { font-family: var(--font-display); font-size: 28px; font-weight: 700; color: var(--accent); line-height: 1; }
+.analytics-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); }
+.analytics-section-title { font-family: var(--font-display); font-weight: 700; font-size: 14px; margin-bottom: 10px; color: var(--text-sec); }
+.analytics-col-bars { display: flex; flex-direction: column; gap: 10px; }
+.analytics-col-row { display: flex; flex-direction: column; gap: 4px; }
+.analytics-col-info { display: flex; justify-content: space-between; font-size: 12px; }
+.analytics-col-name { color: var(--text); font-weight: 500; }
+.analytics-col-count { color: var(--text-muted); }
+.analytics-col-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.analytics-col-fill { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.6s ease; }
+.priority-chart { display: flex; gap: 10px; }
+.priority-item { flex: 1; background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 10px; text-align: center; }
+.priority-count { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.priority-count.low { color: var(--success); }
+.priority-count.medium { color: var(--accent); }
+.priority-count.high { color: var(--danger); }
+.priority-name { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--text-muted); margin-top: 2px; }
+.overdue-badge { display: inline-flex; align-items: center; gap: 4px; background: var(--danger-muted); color: var(--danger); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+
+/* ========== EXPORT NAME MODAL ========== */
+.export-preview { font-family: monospace; font-size: 12px; color: var(--accent); background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 8px 12px; margin-top: 6px; }
+
+/* ========== COMPLETION CELEBRATION ========== */
+@keyframes confettiFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+.confetti-piece {
+  position: fixed;
+  width: 8px; height: 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 9998;
+  animation: confettiFall 2s ease-in forwards;
+}
+
+/* ========== UTILITY ========== */
+.hidden { display: none !important; }
+.fade-in { animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo">K</div>
+      <h1>KanbanFlow</h1>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">Projects</div>
+      <div id="projectList"></div>
+      <button class="btn-new-project" data-action="add-project">
+        <span>+</span> New Project
+      </button>
+    </div>
+    <div class="sidebar-footer">
+      <div class="theme-toggle-row">
+        <span>Dark Mode</span>
+        <div class="toggle-switch on" id="themeToggle" data-action="toggle-theme"></div>
+      </div>
+      <button class="sidebar-footer-btn" data-action="analytics">
+        <span class="icon">&#128200;</span> Analytics
+      </button>
+      <button class="sidebar-footer-btn" data-action="export">
+        <span class="icon">&#10515;</span> Export Data
+      </button>
+      <button class="sidebar-footer-btn" data-action="import">
+        <span class="icon">&#10514;</span> Import Data
+      </button>
+      <input type="file" id="importFile" accept=".json" class="hidden">
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="main-header" id="mainHeader">
+      <div class="main-header-left">
+        <button class="hamburger sidebar-open" data-action="toggle-sidebar" title="Toggle sidebar">&#9776;</button>
+        <span id="projectTitle">KanbanFlow</span>
+      </div>
+      <div class="search-box">
+        <span class="search-icon">&#128269;</span>
+        <input type="text" id="searchInput" placeholder="Search tasks..." autocomplete="off">
+      </div>
+    </header>
+    <div class="board-wrapper">
+      <button class="board-scroll-nav left" id="scrollLeft">&#8249;</button>
+      <div class="board" id="board"></div>
+      <button class="board-scroll-nav right" id="scrollRight">&#8250;</button>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle">Modal</h3>
+      <button class="modal-close" data-action="close-modal">&times;</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer" id="modalFooter"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   KanbanFlow — Full-Featured Kanban Task Manager
+   ============================================================ */
+
+// ===== CONSTANTS =====
+const STORAGE_KEY = 'kanbanflow_data';
+const LABEL_COLORS = [
+  '#ef5350','#ff7043','#ffa726','#e2b646',
+  '#66bb6a','#42a5f5','#ab47bc','#ec407a','#26c6da'
+];
+
+// ===== STATE =====
+let state = { projects: [], activeProjectId: null, theme: 'dark' };
+let dragData = null;
+let dropIndicator = null;
+
+// ===== UTILITIES =====
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+}
+
+function $(sel) { return document.querySelector(sel); }
+function $$(sel) { return document.querySelectorAll(sel); }
+
+// ===== PERSISTENCE =====
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { console.warn('Save failed:', e); }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.projects)) {
+        state = parsed;
+        if (!state.theme) state.theme = 'dark';
+      }
+    }
+  } catch (e) { console.warn('Load failed:', e); }
+
+  if (!state.projects.length) {
+    const p = makeProject('My Project');
+    p.columns = [
+      makeColumn('To Do'),
+      makeColumn('In Progress'),
+      makeColumn('Done')
+    ];
+    state.projects.push(p);
+    state.activeProjectId = p.id;
+    saveState();
+  }
+  if (!state.activeProjectId && state.projects.length) {
+    state.activeProjectId = state.projects[0].id;
+  }
+}
+
+// ===== FACTORY FUNCTIONS =====
+function makeProject(name) {
+  return { id: 'p_' + uid(), name, columns: [] };
+}
+function makeColumn(name) {
+  return { id: 'c_' + uid(), name, cards: [] };
+}
+function makeCard(data) {
+  return {
+    id: 'k_' + uid(),
+    title: data.title || 'Untitled',
+    description: data.description || '',
+    priority: data.priority || 'medium',
+    dueDate: data.dueDate || '',
+    color: data.color || LABEL_COLORS[3],
+    subtasks: data.subtasks || [],
+    createdAt: Date.now()
+  };
+}
+
+// ===== HELPERS =====
+function activeProject() {
+  return state.projects.find(p => p.id === state.activeProjectId);
+}
+function findColumn(project, colId) {
+  return project?.columns.find(c => c.id === colId);
+}
+function findCard(column, cardId) {
+  return column?.cards.find(c => c.id === cardId);
+}
+
+// ===== THEME =====
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', state.theme);
+  const toggle = $('#themeToggle');
+  if (toggle) toggle.classList.toggle('on', state.theme === 'dark');
+}
+
+function toggleTheme() {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  saveState();
+  applyTheme();
+}
+
+// ===== PROJECT OPERATIONS =====
+function addProject(name) {
+  const p = makeProject(name);
+  state.projects.push(p);
+  state.activeProjectId = p.id;
+  saveState();
+  render();
+}
+
+// Updated function to correctly handle re-binding drag events on content shifts
+function render() {
+  renderSidebar();
+  renderBoard();
+  renderHeader();
+  applyTheme();
+  initDragDrop();
+  setTimeout(() => {
+    const board = $('#board');
+    const scrollLeft = $('#scrollLeft');
+    const scrollRight = $('#scrollRight');
+    if (board && scrollRight) {
+      scrollRight.classList.toggle('visible', board.scrollWidth > board.clientWidth + 10);
+    }
+  }, 100);
+}
+
+function deleteProject(id) {
+  const idx = state.projects.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  state.projects.splice(idx, 1);
+  if (state.activeProjectId === id) {
+    state.activeProjectId = state.projects[0]?.id || null;
+  }
+  saveState();
+  render();
+}
+
+// Rest of operations
+function renameProject(id, name) {
+  const p = state.projects.find(p => p.id === id);
+  if (p) { p.name = name; saveState(); renderSidebar(); }
+}
+
+function setActiveProject(id) {
+  state.activeProjectId = id;
+  saveState();
+  render();
+}
+
+// ===== COLUMN OPERATIONS =====
+function addColumn(name) {
+  const p = activeProject();
+  if (!p) return;
+  p.columns.push(makeColumn(name));
+  saveState();
+  render();
+  const board = $('#board');
+  if (board) board.scrollLeft = board.scrollWidth;
+}
+
+function deleteColumn(colId) {
+  const p = activeProject();
+  if (!p) return;
+  p.columns = p.columns.filter(c => c.id !== colId);
+  saveState();
+  render();
+}
+
+function renameColumn(colId, name) {
+  const p = activeProject();
+  if (!p) return;
+  const c = findColumn(p, colId);
+  if (c) { c.name = name; saveState(); }
+}
+
+function moveColumn(fromIdx, toIdx) {
+  const p = activeProject();
+  if (!p) return;
+  const [col] = p.columns.splice(fromIdx, 1);
+  p.columns.splice(toIdx, 0, col);
+  saveState();
+  render();
+}
+
+// ===== CARD OPERATIONS =====
+function addCard(colId, data) {
+  const p = activeProject();
+  if (!p) return;
+  const c = findColumn(p, colId);
+  if (c) { c.cards.push(makeCard(data)); saveState(); render(); }
+}
+
+function deleteCard(colId, cardId) {
+  const p = activeProject();
+  if (!p) return;
+  const c = findColumn(p, colId);
+  if (c) { c.cards = c.cards.filter(k => k.id !== cardId); saveState(); render(); }
+}
+
+function editCard(colId, cardId, data) {
+  const p = activeProject();
+  if (!p) return;
+  const c = findColumn(p, colId);
+  if (!c) return;
+  const k = findCard(c, cardId);
+  if (k) { Object.assign(k, data); saveState(); render(); }
+}
+
+function moveCard(cardId, fromColId, toColId, targetIdx) {
+  const p = activeProject();
+  if (!p) return;
+  const fromCol = findColumn(p, fromColId);
+  const toCol = findColumn(p, toColId);
+  if (!fromCol || !toCol) return;
+  const idx = fromCol.cards.findIndex(c => c.id === cardId);
+  if (idx === -1) return;
+  const [card] = fromCol.cards.splice(idx, 1);
+  if (typeof targetIdx === 'number' && targetIdx >= 0) {
+    toCol.cards.splice(targetIdx, 0, card);
+  } else {
+    toCol.cards.push(card);
+  }
+  saveState();
+  render();
+}
+
+// ===== RENDERING COMPONENTS =====
+function renderSidebar() {
+  const list = $('#projectList');
+  if (!list) return;
+  let html = '';
+  state.projects.forEach(p => {
+    const active = p.id === state.activeProjectId ? ' active' : '';
+    html += `<div class="project-item${active}" data-id="${p.id}" data-action="select-project">
+      <span class="proj-name">${esc(p.name)}</span>
+      <button class="proj-delete" data-action="delete-project" data-id="${p.id}" title="Delete project">&times;</button>
+    </div>`;
+  });
+  list.innerHTML = html;
+}
+
+function renderHeader() {
+  const title = $('#projectTitle');
+  const p = activeProject();
+  if (title) title.textContent = p ? p.name : 'KanbanFlow';
+}
+
+function renderBoard() {
+  const board = $('#board');
+  if (!board) return;
+  const p = activeProject();
+  const searchQ = ($('#searchInput')?.value || '').toLowerCase().trim();
+
+  if (!p) {
+    board.innerHTML = `<div class="board-empty">
+      <div class="empty-icon">&#128203;</div>
+      <h3>No Project Selected</h3>
+      <p>Create or select a project from the sidebar to get started.</p>
+    </div>`;
+    return;
+  }
+
+  let html = '';
+  p.columns.forEach(col => {
+    const visibleCards = col.cards.filter(k => {
+      if (!searchQ) return true;
+      return k.title.toLowerCase().includes(searchQ) ||
+             k.description.toLowerCase().includes(searchQ);
+    });
+
+    html += `<div class="column" data-col-id="${col.id}">
+      <div class="column-header" draggable="true" data-drag-type="column" data-col-id="${col.id}">
+        <span class="col-drag-handle">&#8942;&#8942;</span>
+        <span class="column-title" data-action="edit-col-name" data-col-id="${col.id}">${esc(col.name)}</span>
+        <span class="card-count">${col.cards.length}</span>
+        <button class="col-delete" data-action="delete-column" data-col-id="${col.id}" title="Delete column">&times;</button>
+      </div>
+      <div class="card-list" data-col-id="${col.id}">`;
+
+    if (visibleCards.length === 0) {
+      html += `<div class="card-list-empty">${searchQ ? 'No matching tasks' : 'No tasks yet'}</div>`;
+    } else {
+        visibleCards.forEach(card => {
+        const dueClass = getDueDateClass(card.dueDate);
+        const dueLabel = card.dueDate ? formatDate(card.dueDate) : '';
+        const subtasks = card.subtasks || [];
+        const doneCount = subtasks.filter(s => s.done).length;
+        const subtaskBar = subtasks.length > 0 ? `<div class="card-subtask-row">
+          <div class="card-subtask-bar"><div class="card-subtask-fill" style="width:${Math.round(doneCount/subtasks.length*100)}%"></div></div>
+          <span class="card-subtask-label">${doneCount}/${subtasks.length}</span>
+        </div>` : '';
+        html += `<div class="card" draggable="true" data-drag-type="card" data-card-id="${card.id}" data-col-id="${col.id}"
+                       data-title="${esc(card.title)}" data-description="${esc(card.description)}">
+          <div class="card-color-bar" style="background:${card.color}"></div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">${esc(card.title)}</span>
+              <div class="card-actions">
+                <button class="card-action-btn" data-action="edit-card" data-card-id="${card.id}" data-col-id="${col.id}" title="Edit">&#9998;</button>
+                <button class="card-action-btn danger" data-action="delete-card" data-card-id="${card.id}" data-col-id="${col.id}" title="Delete">&times;</button>
+              </div>
+            </div>
+            ${card.description ? `<div class="card-desc">${esc(card.description)}</div>` : ''}
+            ${subtaskBar}
+            ${(card.priority || card.dueDate) ? `<div class="card-footer">
+              <span class="card-priority ${card.priority}">${card.priority}</span>
+              ${dueLabel ? `<span class="card-due ${dueClass}">&#128197; ${dueLabel}</span>` : ''}
+            </div>` : ''}
+          </div>
+        </div>`;
+      });
+    }
+
+    html += `</div>
+      <button class="add-card-btn" data-action="add-card" data-col-id="${col.id}">+ Add Task</button>
+    </div>`;
+  });
+
+  html += `<button class="add-column-btn" data-action="add-column">+ Add Column</button>`;
+  board.innerHTML = html;
+}
+
+function esc(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getDueDateClass(dateStr) {
+  if (!dateStr) return '';
+  const due = new Date(dateStr + 'T00:00:00');
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  if (due < today) return 'overdue';
+  if (due.getTime() === today.getTime()) return 'due-today';
+  return '';
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T00:00:00');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+// ===== MODAL SYSTEM =====
+function openModal(title, bodyHtml, footerHtml) {
+  $('#modalTitle').textContent = title;
+  $('#modalBody').innerHTML = bodyHtml;
+  $('#modalFooter').innerHTML = footerHtml;
+  $('#modalOverlay').classList.add('visible');
+  setTimeout(() => {
+    const first = $('#modalBody input, #modalBody textarea, #modalBody select');
+    if (first) first.focus();
+  }, 100);
+}
+
+function closeModal() {
+  $('#modalOverlay').classList.remove('visible');
+}
+
+function showAddProjectModal() {
+  openModal('New Project',
+    `<div class="form-group">
+      <label class="form-label">Project Name</label>
+      <input class="form-input" id="mProjectName" placeholder="e.g. Website Redesign" maxlength="60">
+    </div>`,
+    `<button class="btn btn-ghost" data-action="close-modal">Cancel</button>
+     <button class="btn btn-primary" data-action="save-new-project">Create Project</button>`
+  );
+}
+
+function showDeleteProjectModal(id) {
+  const p = state.projects.find(p => p.id === id);
+  if (!p) return;
+  const totalCards = p.columns.reduce((sum, c) => sum + c.cards.length, 0);
+  openModal('Delete Project',
+    `<p class="confirm-msg">Are you sure you want to delete <span class="confirm-item">${esc(p.name)}</span>?
+    This will remove ${p.columns.length} column${p.columns.length!==1?'s':''} and ${totalCards} task${totalCards!==1?'s':''}. This cannot be undone.</p>`,
+    `<button class="btn btn-ghost" data-action="close-modal">Cancel</button>
+     <button class="btn btn-danger" data-action="confirm-delete-project" data-id="${id}">Delete</button>`
+  );
+}
+
+function buildSubtaskHtml(subtasks) {
+  const items = (subtasks || []).map((s, i) =>
+    `<div class="subtask-item" data-idx="${i}">
+      <input type="checkbox" class="subtask-cb" ${s.done ? 'checked' : ''} data-action="toggle-subtask" data-idx="${i}">
+      <span class="subtask-label${s.done ? ' done' : ''}">${esc(s.title)}</span>
+      <button class="subtask-del" data-action="del-subtask" data-idx="${i}">&times;</button>
+    </div>`
+  ).join('');
+  const done = (subtasks || []).filter(s => s.done).length;
+  const total = (subtasks || []).length;
+  const pct = total > 0 ? Math.round(done / total * 100) : 0;
+  const progress = total > 0 ? `<div class="subtask-progress">
+    <div class="subtask-progress-bar"><div class="subtask-progress-fill" id="stProgressFill" style="width:${pct}%"></div></div>
+    <span class="subtask-progress-text" id="stProgressText">${done}/${total}</span>
+  </div>` : '';
+  return `<div class="subtask-list" id="subtaskList">${items}</div>
+    ${progress}
+    <div class="subtask-add-row">
+      <input type="text" id="stNewInput" placeholder="Add subtask..." maxlength="120">
+      <button class="btn btn-ghost" style="padding:7px 14px;font-size:12px" data-action="add-subtask">+ Add</button>
+    </div>`;
+}
+
+function getModalSubtasks() {
+  const items = document.querySelectorAll('#subtaskList .subtask-item');
+  const subtasks = [];
+  items.forEach(item => {
+    const title = item.querySelector('.subtask-label')?.textContent || '';
+    const done = item.querySelector('.subtask-cb')?.checked || false;
+    if (title.trim()) subtasks.push({ title: title.trim(), done });
+  });
+  return subtasks;
+}
+
+function refreshSubtaskProgress() {
+  const items = document.querySelectorAll('#subtaskList .subtask-item');
+  let done = 0;
+  items.forEach(item => { if (item.querySelector('.subtask-cb')?.checked) done++; });
+  const total = items.length;
+  const pct = total > 0 ? Math.round(done / total * 100) : 0;
+  const fill = $('#stProgressFill');
+  const text = $('#stProgressText');
+  if (fill) fill.style.width = pct + '%';
+  if (text) text.textContent = `${done}/${total}`;
+}
+
+
+function showAddCardModal(colId) {
+  const colorSwatches = LABEL_COLORS.map((c, i) =>
+    `<div class="color-swatch${i===3?' selected':''}" style="background:${c}" data-color="${c}" data-action="pick-color"></div>`
+  ).join('');
+
+  openModal('New Task',
+    `<div class="form-group">
+      <label class="form-label">Title</label>
+      <input class="form-input" id="mCardTitle" placeholder="Task title" maxlength="120">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <textarea class="form-textarea" id="mCardDesc" placeholder="Add details..." rows="3"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Priority</label>
+      <select class="form-select" id="mCardPriority">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Due Date</label>
+      <input class="form-input" id="mCardDue" type="date">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Label Color</label>
+      <div class="color-picker" id="mColorPicker">${colorSwatches}</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Subtasks</label>
+      ${buildSubtaskHtml([])}
+    </div>`,
+    `<button class="btn btn-ghost" data-action="close-modal">Cancel</button>
+     <button class="btn btn-primary" data-action="save-new-card" data-col-id="${colId}">Add Task</button>`
+  );
+}
+
+function showEditCardModal(colId, cardId) {
+  const p = activeProject();
+  if (!p) return;
+  const col = findColumn(p, colId);
+  if (!col) return;
+  const card = findCard(col, cardId);
+  if (!card) return;
+
+  const colorSwatches = LABEL_COLORS.map(c =>
+    `<div class="color-swatch${card.color===c?' selected':''}" style="background:${c}" data-color="${c}" data-action="pick-color"></div>`
+  ).join('');
+
+  openModal('Edit Task',
+    `<div class="form-group">
+      <label class="form-label">Title</label>
+      <input class="form-input" id="mCardTitle" value="${esc(card.title)}" maxlength="120">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <textarea class="form-textarea" id="mCardDesc" rows="3">${esc(card.description)}</textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Priority</label>
+      <select class="form-select" id="mCardPriority">
+        <option value="low"${card.priority==='low'?' selected':''}>Low</option>
+        <option value="medium"${card.priority==='medium'?' selected':''}>Medium</option>
+        <option value="high"${card.priority==='high'?' selected':''}>High</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Due Date</label>
+      <input class="form-input" id="mCardDue" type="date" value="${card.dueDate || ''}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Label Color</label>
+      <div class="color-picker" id="mColorPicker">${colorSwatches}</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Subtasks</label>
+      ${buildSubtaskHtml(card.subtasks || [])}
+    </div>`,
+    `<button class="btn btn-ghost" data-action="close-modal">Cancel</button>
+     <button class="btn btn-primary" data-action="save-edit-card" data-col-id="${colId}" data-card-id="${cardId}">Save Changes</button>`
+  );
+}
+
+function showDeleteCardModal(colId, cardId) {
+  const p = activeProject();
+  const col = findColumn(p, colId);
+  const card = findCard(col, cardId);
+  if (!card) return;
+
+  openModal('Delete Task',
+    `<p class="confirm-msg">Delete <span class="confirm-item">${esc(card.title)}</span>? This cannot be undone.</p>`,
+    `<button class="btn btn-ghost" data-action="close-modal">Cancel</button>
+     <button class="btn btn-danger" data-action="confirm-delete-card" data-col-id="${colId}" data-card-id="${cardId}">Delete</button>`
+  );
+}
+
+function showDeleteColumnModal(colId) {
+  const p = activeProject();
+  const col = findColumn(p, colId);
+  if (!col) return;
+
+  openModal('Delete Column',
+    `<p class="confirm-msg">Delete column <span class="confirm-item">${esc(col.name)}</span> and its ${col.cards.length} task${col.cards.length!==1?'s':''}? This cannot be undone.</p>`,
+    `<button class="btn btn-ghost" data-action="close-modal">Cancel</button>
+     <button class="btn btn-danger" data-action="confirm-delete-column" data-col-id="${colId}">Delete</button>`
+  );
+}
+
+// ===== DRAG & DROP =====
+function removeDropIndicator() {
+  if (dropIndicator) { dropIndicator.remove(); dropIndicator = null; }
+}
+
+function getDragAfterElement(container, y) {
+  const els = [...container.querySelectorAll('.card:not(.dragging)')];
+  return els.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) {
+      return { offset, element: child };
+    }
+    return closest;
+  }, { offset: Number.NEGATIVE_INFINITY }).element || null;
+}
+
+function getColumnAfterElement(board, x) {
+  const els = [...board.querySelectorAll('.column:not(.dragging-col)')];
+  return els.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = x - box.left - box.width / 2;
+    if (offset < 0 && offset > closest.offset) {
+      return { offset, element: child };
+    }
+    return closest;
+  }, { offset: Number.NEGATIVE_INFINITY }).element || null;
+}
+
+function initDragDrop() {
+  const board = $('#board');
+  if (!board) return;
+
+  board.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.card[draggable]');
+    const colHeader = e.target.closest('.column-header[draggable]');
+
+    if (card && !e.target.closest('.card-actions')) {
+      dragData = { type: 'card', cardId: card.dataset.cardId, colId: card.dataset.colId };
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', card.dataset.cardId);
+      requestAnimationFrame(() => card.classList.add('dragging'));
+    } else if (colHeader && !e.target.closest('.col-delete')) {
+      const col = colHeader.closest('.column');
+      dragData = { type: 'column', colId: colHeader.dataset.colId };
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', colHeader.dataset.colId);
+      requestAnimationFrame(() => col.classList.add('dragging-col'));
+    } else {
+      e.preventDefault();
+    }
+  });
+
+  board.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!dragData) return;
+
+    removeDropIndicator();
+
+    if (dragData.type === 'card') {
+      const cardList = e.target.closest('.card-list');
+      if (cardList) {
+        const afterEl = getDragAfterElement(cardList, e.clientY);
+        dropIndicator = document.createElement('div');
+        dropIndicator.className = 'drop-indicator';
+        if (afterEl) {
+          cardList.insertBefore(dropIndicator, afterEl);
+        } else {
+          cardList.appendChild(dropIndicator);
+        }
+      }
+    } else if (dragData.type === 'column') {
+      const afterCol = getColumnAfterElement(board, e.clientX);
+      dropIndicator = document.createElement('div');
+      dropIndicator.className = 'col-drop-indicator';
+      if (afterCol) {
+        board.insertBefore(dropIndicator, afterCol);
+      } else {
+        const addBtn = board.querySelector('.add-column-btn');
+        if (addBtn) {
+          board.insertBefore(dropIndicator, addBtn);
+        } else {
+          board.appendChild(dropIndicator);
+        }
+      }
+    }
+  });
+
+  board.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (!dragData) return;
+    removeDropIndicator();
+
+    if (dragData.type === 'card') {
+      const cardList = e.target.closest('.card-list');
+      if (cardList) {
+        const toColId = cardList.dataset.colId;
+        const afterEl = getDragAfterElement(cardList, e.clientY);
+        let targetIdx = -1;
+        if (afterEl) {
+          const p = activeProject();
+          const col = findColumn(p, toColId);
+          if (col) {
+            targetIdx = col.cards.findIndex(c => c.id === afterEl.dataset.cardId);
+          }
+        }
+        moveCard(dragData.cardId, dragData.colId, toColId, targetIdx);
+      }
+    } else if (dragData.type === 'column') {
+      const p = activeProject();
+      if (!p) return;
+      const fromIdx = p.columns.findIndex(c => c.id === dragData.colId);
+      if (fromIdx === -1) return;
+      const afterCol = getColumnAfterElement(board, e.clientX);
+      let toIdx;
+      if (afterCol) {
+        toIdx = p.columns.findIndex(c => c.id === afterCol.dataset.colId);
+        if (toIdx > fromIdx) toIdx--;
+      } else {
+        toIdx = p.columns.length - 1;
+      }
+      if (fromIdx !== toIdx) moveColumn(fromIdx, toIdx);
+    }
+    dragData = null;
+  });
+
+  board.addEventListener('dragend', () => {
+    removeDropIndicator();
+    $$('.card.dragging').forEach(el => el.classList.remove('dragging'));
+    $$('.column.dragging-col').forEach(el => el.classList.remove('dragging-col'));
+    dragData = null;
+  });
+}
+
+// ===== INLINE EDITING =====
+function startEditColName(colId) {
+  const el = $(`.column-title[data-col-id="${colId}"]`);
+  if (!el) return;
+  const original = el.textContent;
+  el.contentEditable = 'true';
+  el.classList.add('editing');
+  el.focus();
+
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+
+  function finish() {
+    el.contentEditable = 'false';
+    el.classList.remove('editing');
+    const newName = el.textContent.trim();
+    if (newName && newName !== original) {
+      renameColumn(colId, newName);
+    } else {
+      el.textContent = original;
+    }
+    el.removeEventListener('blur', finish);
+    el.removeEventListener('keydown', onKey);
+  }
+
+  function onKey(e) {
+    if (e.key === 'Enter') { e.preventDefault(); finish(); }
+    if (e.key === 'Escape') { el.textContent = original; finish(); }
+  }
+
+  el.addEventListener('blur', finish);
+  el.addEventListener('keydown', onKey);
+}
+
+// ===== EXPORT / IMPORT =====
+function showExportModal() {
+  const defaultName = `kanbanflow_${new Date().toISOString().slice(0,10)}`;
+  openModal('Export Data',
+    `<div class="form-group">
+      <label class="form-label">File Name</label>
+      <input class="form-input" id="mExportName" value="${defaultName}" maxlength="80">
+      <div class="export-preview" id="exportPreview">${defaultName}.json</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Summary</label>
+      <div style="font-size:13px;color:var(--text-sec);line-height:1.6">
+        ${state.projects.length} project${state.projects.length!==1?'s':''} &nbsp;·&nbsp;
+        ${state.projects.reduce((a,p)=>a+p.columns.length,0)} columns &nbsp;·&nbsp;
+        ${state.projects.reduce((a,p)=>a+p.columns.reduce((b,c)=>b+c.cards.length,0),0)} tasks
+      </div>
+    </div>`,
+    `<button class="btn btn-ghost" data-action="close-modal">Cancel</button>
+     <button class="btn btn-primary" data-action="confirm-export">&#10515; Download</button>`
+  );
+  setTimeout(() => {
+    const nameInput = $('#mExportName');
+    const preview = $('#exportPreview');
+    if (nameInput && preview) {
+      nameInput.addEventListener('input', () => {
+        preview.textContent = (nameInput.value.trim() || 'export') + '.json';
+      });
+    }
+  }, 50);
+}
+
+function doExport(filename) {
+  const data = JSON.stringify(state, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (filename || 'kanbanflow') + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function importData(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data || !Array.isArray(data.projects)) {
+        alert('Invalid file format. Expected a KanbanFlow JSON export.');
+        return;
+      }
+      state = {
+        projects: data.projects,
+        activeProjectId: data.projects[0]?.id || null,
+        theme: data.theme || state.theme
+      };
+      saveState();
+      applyTheme();
+      render();
+    } catch (err) {
+      alert('Error reading file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ===== ANALYTICS =====
+function showAnalyticsModal() {
+  const p = activeProject();
+  if (!p) return;
+  const allCards = p.columns.flatMap(c => c.cards);
+  const total = allCards.length;
+  const done = p.columns.find(c => c.name.toLowerCase().includes('done'))?.cards.length || 0;
+  const overdue = allCards.filter(c => getDueDateClass(c.dueDate) === 'overdue').length;
+  const dueToday = allCards.filter(c => getDueDateClass(c.dueDate) === 'due-today').length;
+  const high = allCards.filter(c => c.priority === 'high').length;
+  const med = allCards.filter(c => c.priority === 'medium').length;
+  const low = allCards.filter(c => c.priority === 'low').length;
+  const maxCards = Math.max(...p.columns.map(c => c.cards.length), 1);
+  const totalSubtasks = allCards.reduce((a,c) => a + (c.subtasks||[]).length, 0);
+  const doneSubtasks = allCards.reduce((a,c) => a + (c.subtasks||[]).filter(s=>s.done).length, 0);
+
+  const colBars = p.columns.map(col => {
+    const pct = Math.round(col.cards.length / maxCards * 100);
+    return `<div class="analytics-col-row">
+      <div class="analytics-col-info"><span class="analytics-col-name">${esc(col.name)}</span><span class="analytics-col-count">${col.cards.length} tasks</span></div>
+      <div class="analytics-col-bar"><div class="analytics-col-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+
+  $('#modal').classList.add('wide');
+  openModal('📊 Analytics — ' + esc(p.name),
+    `<div class="analytics-grid">
+      <div class="analytics-card"><div class="analytics-num">${total}</div><div class="analytics-label">Total Tasks</div></div>
+      <div class="analytics-card"><div class="analytics-num">${done}</div><div class="analytics-label">Completed</div></div>
+      <div class="analytics-card"><div class="analytics-num" style="color:var(--danger)">${overdue}</div><div class="analytics-label">Overdue</div></div>
+      <div class="analytics-card"><div class="analytics-num" style="color:var(--accent)">${dueToday}</div><div class="analytics-label">Due Today</div></div>
+      <div class="analytics-card"><div class="analytics-num">${totalSubtasks}</div><div class="analytics-label">Subtasks</div></div>
+      <div class="analytics-card"><div class="analytics-num" style="color:var(--success)">${totalSubtasks>0?Math.round(doneSubtasks/totalSubtasks*100):0}%</div><div class="analytics-label">Subtask Done</div></div>
+    </div>
+    <div style="margin-bottom:20px">
+      <div class="analytics-section-title">Tasks by Column</div>
+      <div class="analytics-col-bars">${colBars}</div>
+    </div>
+    <div>
+      <div class="analytics-section-title">Priority Breakdown</div>
+      <div class="priority-chart">
+        <div class="priority-item"><div class="priority-count high">${high}</div><div class="priority-name">High</div></div>
+        <div class="priority-item"><div class="priority-count medium">${med}</div><div class="priority-name">Medium</div></div>
+        <div class="priority-item"><div class="priority-count low">${low}</div><div class="priority-name">Low</div></div>
+      </div>
+    </div>`,
+    `<button class="btn btn-primary" data-action="close-modal">Close</button>`
+  );
+}
+
+// ===== CONFETTI =====
+function triggerConfetti() {
+  const colors = ['#e2b646','#66bb6a','#42a5f5','#ef5350','#ab47bc'];
+  for (let i = 0; i < 30; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.background = colors[Math.floor(Math.random() * colors.length)];
+    el.style.animationDelay = Math.random() * 0.8 + 's';
+    el.style.animationDuration = (1.5 + Math.random()) + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+}
+
+// ===== SIDEBAR TOGGLE =====
+function toggleSidebar() {
+  const sidebar = $('#sidebar');
+  const backdrop = $('#sidebarBackdrop');
+  const hamburger = $('.hamburger');
+  const isMobile = window.innerWidth <= 860;
+  if (isMobile) {
+    sidebar.classList.toggle('open');
+    backdrop.classList.toggle('visible');
+  } else {
+    sidebar.classList.toggle('collapsed');
+    if (hamburger) hamburger.classList.toggle('sidebar-open', !sidebar.classList.contains('collapsed'));
+  }
+}
+
+function onSearch() {
+  renderBoard();
+  initDragDrop();
+}
+
+// ===== GLOBAL EVENTS EVENT DELEGATION =====
+function initEvents() {
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('[data-action]');
+    if (!target) return;
+    const action = target.dataset.action;
+    const id = target.dataset.id;
+    const colId = target.dataset.colId;
+    const cardId = target.dataset.cardId;
+
+    switch (action) {
+      case 'add-project':
+        showAddProjectModal();
+        break;
+      case 'delete-project':
+        e.stopPropagation();
+        showDeleteProjectModal(id);
+        break;
+      case 'select-project':
+        if (!e.target.closest('.proj-delete')) setActiveProject(target.dataset.id);
+        break;
+      case 'confirm-delete-project':
+        deleteProject(id);
+        closeModal();
+        break;
+      case 'add-column':
+        addColumn('New Column');
+        break;
+      case 'delete-column':
+        showDeleteColumnModal(colId);
+        break;
+      case 'confirm-delete-column':
+        deleteColumn(colId);
+        closeModal();
+        break;
+      case 'add-card':
+        showAddCardModal(colId);
+        break;
+      case 'edit-card':
+        showEditCardModal(colId, cardId);
+        break;
+      case 'delete-card':
+        showDeleteCardModal(colId, cardId);
+        break;
+      case 'confirm-delete-card':
+        deleteCard(colId, cardId);
+        closeModal();
+        break;
+      case 'save-new-project': {
+        const name = $('#mProjectName')?.value.trim();
+        if (name) { addProject(name); closeModal(); }
+        break;
+      }
+      case 'save-new-card': {
+        const title = $('#mCardTitle')?.value.trim();
+        if (!title) break;
+        const selected = document.querySelector('.color-swatch.selected');
+        addCard(colId, {
+          title,
+          description: $('#mCardDesc')?.value.trim() || '',
+          priority: $('#mCardPriority')?.value || 'medium',
+          dueDate: $('#mCardDue')?.value || '',
+          color: selected?.dataset.color || LABEL_COLORS[3],
+          subtasks: getModalSubtasks()
+        });
+        closeModal();
+        break;
+      }
+      case 'save-edit-card': {
+        const title = $('#mCardTitle')?.value.trim();
+        if (!title) break;
+        const selected = document.querySelector('.color-swatch.selected');
+        const wasDone = (() => {
+          const p = activeProject();
+          const col = findColumn(p, colId);
+          const card = col ? findCard(col, cardId) : null;
+          return col?.name?.toLowerCase().includes('done') || false;
+        })();
+        editCard(colId, cardId, {
+          title,
+          description: $('#mCardDesc')?.value.trim() || '',
+          priority: $('#mCardPriority')?.value || 'medium',
+          dueDate: $('#mCardDue')?.value || '',
+          color: selected?.dataset.color || LABEL_COLORS[3],
+          subtasks: getModalSubtasks()
+        });
+        closeModal();
+        break;
+      }
+      case 'pick-color': {
+        document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+        target.classList.add('selected');
+        break;
+      }
+      case 'close-modal':
+        closeModal();
+        $('#modal').classList.remove('wide');
+        break;
+      case 'toggle-theme':
+        toggleTheme();
+        break;
+      case 'toggle-sidebar':
+        toggleSidebar();
+        break;
+      case 'export':
+        showExportModal();
+        break;
+      case 'confirm-export': {
+        const fname = $('#mExportName')?.value.trim();
+        doExport(fname || 'kanbanflow');
+        closeModal();
+        break;
+      }
+      case 'import':
+        $('#importFile').click();
+        break;
+      case 'analytics':
+        showAnalyticsModal();
+        break;
+      case 'add-subtask': {
+        const inp = $('#stNewInput');
+        if (!inp || !inp.value.trim()) break;
+        const list = $('#subtaskList');
+        const idx = list.querySelectorAll('.subtask-item').length;
+        const div = document.createElement('div');
+        div.className = 'subtask-item';
+        div.dataset.idx = idx;
+        div.innerHTML = `<input type="checkbox" class="subtask-cb" data-action="toggle-subtask" data-idx="${idx}">
+          <span class="subtask-label">${esc(inp.value.trim())}</span>
+          <button class="subtask-del" data-action="del-subtask" data-idx="${idx}">&times;</button>`;
+        list.appendChild(div);
+        inp.value = '';
+        inp.focus();
+        refreshSubtaskProgress();
+        break;
+      }
+      case 'toggle-subtask': {
+        const cb = target;
+        const label = cb.closest('.subtask-item')?.querySelector('.subtask-label');
+        if (label) label.classList.toggle('done', cb.checked);
+        refreshSubtaskProgress();
+        break;
+      }
+      case 'del-subtask': {
+        const item = target.closest('.subtask-item');
+        if (item) { item.remove(); refreshSubtaskProgress(); }
+        break;
+      }
+    }
+  });
+
+  document.addEventListener('dblclick', (e) => {
+    const colTitle = e.target.closest('.column-title[data-action="edit-col-name"]');
+    if (colTitle) {
+      startEditColName(colTitle.dataset.colId);
+    }
+  });
+
+  $('#modalOverlay').addEventListener('click', (e) => {
+    if (e.target === $('#modalOverlay')) closeModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeModal();
+      const sidebar = $('#sidebar');
+      if (sidebar.classList.contains('open')) toggleSidebar();
+    }
+    if (e.key === 'Enter' && !e.target.matches('textarea') && !e.target.matches('[contenteditable]')) {
+      const overlay = $('#modalOverlay');
+      if (overlay.classList.contains('visible')) {
+        const primaryBtn = overlay.querySelector('.btn-primary');
+        if (primaryBtn) primaryBtn.click();
+      }
+    }
+  });
+
+  $('#importFile').addEventListener('change', (e) => {
+    if (e.target.files[0]) importData(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  $('#searchInput').addEventListener('input', onSearch);
+  $('#sidebarBackdrop').addEventListener('click', toggleSidebar);
+
+  // Subtask enter key
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'stNewInput') {
+      e.preventDefault();
+      document.querySelector('[data-action="add-subtask"]')?.click();
+    }
+  });
+
+  // Scroll nav buttons
+  const scrollLeft = $('#scrollLeft');
+  const scrollRight = $('#scrollRight');
+  const board = $('#board');
+  if (board && scrollLeft && scrollRight) {
+    const updateNav = () => {
+      scrollLeft.classList.toggle('visible', board.scrollLeft > 10);
+      scrollRight.classList.toggle('visible', board.scrollLeft < board.scrollWidth - board.clientWidth - 10);
+    };
+    board.addEventListener('scroll', updateNav);
+    window.addEventListener('resize', updateNav);
+    setTimeout(updateNav, 300);
+    scrollLeft.addEventListener('click', () => board.scrollBy({ left: -360, behavior: 'smooth' }));
+    scrollRight.addEventListener('click', () => board.scrollBy({ left: 360, behavior: 'smooth' }));
+  }
+}
+
+// ===== INITIALIZATION =====
+function init() {
+  loadState();
+  render();
+  initEvents();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
